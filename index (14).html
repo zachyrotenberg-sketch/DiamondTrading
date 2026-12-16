@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DiamondTrading - free live crypto charts</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%20width%3D%2228%22%20height%3D%2228%22%20aria-hidden%3D%22true%22%3E%3Cpath%20fill%3D%22%237fdcff%22%20d%3D%22M8%205h16l6%208-14%2015L2%2013z%22/%3E%3Cpath%20fill%3D%22%23d9f6ff%22%20d%3D%22M8%205l3%208H2zM16%205l5%208H11zM24%205l6%208h-9z%22/%3E%3Cpath%20fill%3D%22%23b4ebff%22%20d%3D%22M11%2013h10l-5%2015z%22/%3E%3C/svg%3E">
+  <style>
+* { box-sizing: border-box; margin: 0; }
+body { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+  background: #0a1420; color: #eaf8ff; font: 14px system-ui, sans-serif; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.brand span { color: #7fdcff; }
+footer a { color: inherit; }
+input { accent-color: #7fdcff; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #1d344d; }
+#symbol { width: 150px; cursor: text; }
+select, button, #symbol { background: #102033; color: inherit; border: 1px solid #2c4a68; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button.active { background: #7fdcff; border-color: #7fdcff; color: #0a1420; font-weight: 600; }
+#price { margin-left: auto; font-size: 18px; font-weight: 600; }
+main { flex: 1; min-height: 0; }
+footer { padding: 6px 16px; font-size: 12px; color: #8fabc4; border-top: 1px solid #1d344d; }
+#indicators { display: flex; flex-wrap: wrap; gap: 10px; }
+  [hidden] { display: none !important; }
+  #work { flex: 1; min-height: 0; display: flex; }
+#chart { min-width: 0; }
+aside { width: 320px; overflow-y: auto; padding: 14px 16px; border-left: 1px solid #1d344d; line-height: 1.45; }
+aside h2 { font-size: 16px; color: #7fdcff; }
+aside h3 { font-size: 13px; margin-top: 16px; }
+aside p, aside ul, aside details, aside label { display: block; margin-top: 8px; }
+aside ul { padding-left: 18px; }
+aside input { width: 120px; margin-left: 6px; background: #102033; color: inherit; border: 1px solid #2c4a68; border-radius: 6px; padding: 4px 8px; }
+#verdict { border: 1px solid #7fdcff; border-radius: 8px; padding: 10px; font-weight: 600; }
+.note { font-size: 12px; color: #8fabc4; }
+@media (max-width: 760px) {
+  body { height: auto; }
+  #work { flex-direction: column; }
+  #chart { flex: none; height: 65vh; }
+  aside { width: 100%; border-left: 0; }
+}
+  #pWin { font-size: 20px; font-weight: 600; color: #7fdcff; }
+#pOut { white-space: pre-line; }
+#pRun { margin-top: 8px; }
+  #aiQ { width: 100%; margin-top: 8px; background: #102033; color: inherit; border: 1px solid #2c4a68; border-radius: 6px; padding: 6px 8px; font: inherit; }
+#aiOut { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path fill="#7fdcff" d="M8 5h16l6 8-14 15L2 13z"/><path fill="#d9f6ff" d="M8 5l3 8H2zM16 5l5 8H11zM24 5l6 8h-9z"/><path fill="#b4ebff" d="M11 13h10l-5 15z"/></svg><strong>Diamond<span>Trading</span></strong></div>
+    <input id="symbol" list="markets" value="BTC-USD" aria-label="Search markets" autocomplete="off" spellcheck="false">
+    <datalist id="markets"></datalist>
+    <div id="timeframes">
+      <button data-s="60">1m</button><button data-s="300">5m</button>
+      <button data-s="900">15m</button><button data-s="3600">1h</button>
+      <button data-s="86400" class="active">1D</button>
+    </div>
+    <select id="type" aria-label="Chart type">
+      <option>Candles</option><option>Heikin Ashi</option><option>Bars</option>
+      <option>Line</option><option>Area</option><option>Baseline</option>
+    </select>
+    <div id="indicators"></div>
+    <button type="button" id="save">Download history</button>
+    <a href="ai.html" style="color:#7fdcff">AI chat</a>
+    <span id="price"></span>
+  </header>
+  <div id="work">
+    <main id="chart"></main>
+    <aside>
+      <h2>Trade assistant</h2>
+      <p class="note">Automated rules, not a prediction or financial advice. You can lose money.</p>
+      <p id="verdict" role="status">Loading...</p>
+      <p id="found"></p>
+      <h3>Ask AI about the live market</h3>
+      <textarea id="aiQ" rows="2" aria-label="Question for the AI">Is there a trade setup right now?</textarea>
+      <button type="button" id="aiRun">Ask AI</button>
+      <p id="aiOut" role="status"></p>
+      <h3>Win rate predictor</h3>
+      <label>Strategy <select id="pStrategy"></select></label>
+      <button type="button" id="pRun">Predict win rate</button>
+      <p id="pWin" role="status"></p>
+      <p id="pOut"></p>
+      <h3>Position size</h3>
+      <label>Account <input id="account" type="number" min="0" placeholder="1000"></label>
+      <label>Risk % <input id="riskPct" type="number" min="0" max="100" step="0.5" value="1"></label>
+      <p id="size"></p>
+      <h3>How each strategy did on the loaded candles</h3>
+      <ul id="tests"></ul>
+      <p class="note">R is the amount risked per trade. Includes an assumed 0.2% cost.</p>
+      <details><summary>Learn the patterns and strategies</summary><ul id="guide"></ul></details>
+    </aside>
+  </div>
+  <footer><span id="status">Loading...</span> · Data: <span id="source">Coinbase</span> · Charts: TradingView Lightweight Charts™, © 2023 <a href="https://www.tradingview.com/">TradingView, Inc.</a></footer>
+  <script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
+  <script>
+// Indicator maths. Each function takes an array and returns one of the same length
+// (null where there isn't enough history yet).
+const sma = (v, n) => v.map((_, i) => {
+  if (i < n - 1) return null;
+  const w = v.slice(i - n + 1, i + 1);
+  return w.includes(null) ? null : w.reduce((a, b) => a + b, 0) / n;
+});
+
+const ema = (v, n) => {
+  const out = Array(v.length).fill(null);
+  const start = v.findIndex((x) => x !== null);
+  if (start < 0 || v.length - start < n) return out;
+  let prev = v.slice(start, start + n).reduce((a, b) => a + b, 0) / n;
+  out[start + n - 1] = prev;
+  for (let i = start + n; i < v.length; i++) out[i] = prev = prev + (v[i] - prev) * (2 / (n + 1));
+  return out;
+};
+
+const bollinger = (v, n = 20, k = 2) => {
+  const mid = sma(v, n);
+  const dev = mid.map((m, i) => m === null ? null :
+    Math.sqrt(v.slice(i - n + 1, i + 1).reduce((s, x) => s + (x - m) ** 2, 0) / n));
+  return [mid.map((m, i) => m === null ? null : m + k * dev[i]), mid, mid.map((m, i) => m === null ? null : m - k * dev[i])];
+};
+
+const rsi = (v, n = 14) => {
+  const out = Array(v.length).fill(null);
+  let gain = 0, loss = 0;
+  for (let i = 1; i < v.length; i++) {
+    const d = v[i] - v[i - 1];
+    const g = Math.max(d, 0), l = Math.max(-d, 0);
+    if (i <= n) { gain += g / n; loss += l / n; }
+    else { gain = (gain * (n - 1) + g) / n; loss = (loss * (n - 1) + l) / n; }
+    if (i >= n) out[i] = loss === 0 ? (gain === 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss);
+  }
+  return out;
+};
+
+const macd = (v) => {
+  const fast = ema(v, 12), slow = ema(v, 26);
+  const line = fast.map((f, i) => slow[i] === null ? null : f - slow[i]);
+  const signal = ema(line, 9);
+  const hist = line.map((m, i) => signal[i] === null ? null : m - signal[i]);
+  return [hist, line, signal];
+};
+
+// To add an indicator, add one entry here. It gets a checkbox automatically.
+// pane: false draws over the price; true gets its own panel underneath.
+const INDICATORS = [
+  { name: 'SMA 20', on: true, lines: ['#ffffff'], calc: (c) => [sma(c, 20)] },
+  { name: 'SMA 50', lines: ['#b9a6ff'], calc: (c) => [sma(c, 50)] },
+  { name: 'EMA 20', lines: ['#6ff0d8'], calc: (c) => [ema(c, 20)] },
+  { name: 'Bollinger', lines: ['#9fc6e0', '#8fabc4', '#9fc6e0'], calc: (c) => bollinger(c) },
+  { name: 'RSI 14', pane: true, lines: ['#d7c8ff'], calc: (c) => [rsi(c)] },
+  { name: 'MACD', pane: true, histogram: 0, lines: ['#4a7fa8', '#7fdcff', '#6ff0d8'], calc: (c) => macd(c) },
+];
+
+if (typeof module !== 'undefined') module.exports = { sma, ema, bollinger, rsi, macd };
+  </script>
+  <script>
+const API = 'https://api.exchange.coinbase.com';
+const $ = (id) => document.getElementById(id);
+const LC = LightweightCharts;
+
+const chart = LC.createChart($('chart'), {
+  autoSize: true,
+  layout: { attributionLogo: false, background: { color: '#0a1420' }, textColor: '#eaf8ff' },
+  grid: { vertLines: { color: '#14263a' }, horzLines: { color: '#14263a' } },
+  timeScale: { timeVisible: true },
+});
+const volumeSeries = chart.addSeries(LC.HistogramSeries, { priceScaleId: 'volume', color: '#27496a', priceFormat: { type: 'volume' } });
+chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+
+const TYPES = {
+  Candles: LC.CandlestickSeries, 'Heikin Ashi': LC.CandlestickSeries, Bars: LC.BarSeries,
+  Line: LC.LineSeries, Area: LC.AreaSeries, Baseline: LC.BaselineSeries,
+};
+const UP = '#a5ecff', DOWN = '#b48cf2';
+const PRICE_COLORS = {
+  upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN,
+  color: '#7fdcff', lineColor: '#7fdcff', topColor: 'rgba(127,220,255,0.4)', bottomColor: 'rgba(127,220,255,0)',
+  topLineColor: UP, topFillColor1: 'rgba(165,236,255,0.35)', topFillColor2: 'rgba(165,236,255,0.05)',
+  bottomLineColor: DOWN, bottomFillColor1: 'rgba(180,140,242,0.05)', bottomFillColor2: 'rgba(180,140,242,0.35)',
+};
+let priceSeries;
+let symbol = 'BTC-USD';
+const FX = 'https://api.frankfurter.dev/v2';
+const currencies = new Set();
+const isForex = () => symbol.includes('/');   // EUR/USD is forex, BTC-USD is crypto
+const decimals = {};   // market name -> number of price decimals
+let active = [];   // indicators currently on the chart
+
+let candles = [];
+let seconds = 86400;
+let requestId = 0;   // ignores slow responses from a previous selection
+let socket;
+
+function priceData() {
+  const type = $('type').value;
+  if (['Line', 'Area', 'Baseline'].includes(type)) return candles.map((c) => ({ time: c.time, value: c.close }));
+  if (type !== 'Heikin Ashi') return candles;
+  let prev;
+  return candles.map((c) => {
+    const close = (c.open + c.high + c.low + c.close) / 4;
+    const open = prev ? (prev.open + prev.close) / 2 : (c.open + c.close) / 2;
+    prev = { time: c.time, open, close, high: Math.max(c.high, open, close), low: Math.min(c.low, open, close) };
+    return prev;
+  });
+}
+
+function refresh() {
+  priceSeries.setData(priceData());
+  volumeSeries.setData(isForex() ? [] : candles.map(volumeBar));
+  const closes = candles.map((c) => c.close);
+  for (const { ind, series } of active) {
+    ind.calc(closes).forEach((values, n) => {
+      series[n].setData(values.map((value, i) => value === null ? { time: candles[i].time } : { time: candles[i].time, value }));
+    });
+  }
+}
+
+// Recreates the series after the chart type or indicator choice changes
+function build() {
+  if (priceSeries) chart.removeSeries(priceSeries);
+  active.forEach(({ series }) => series.forEach((s) => chart.removeSeries(s)));
+  const digits = decimals[symbol] ?? 2;
+  priceSeries = chart.addSeries(TYPES[$('type').value], { ...PRICE_COLORS, priceFormat: { type: 'price', precision: digits, minMove: 10 ** -digits } });
+  if ($('type').value === 'Baseline' && candles.length) {
+    priceSeries.applyOptions({ baseValue: { type: 'price', price: candles[0].close } });
+  }
+  let pane = 0;
+  active = INDICATORS.filter((ind, i) => $(`ind${i}`).checked).map((ind) => {
+    const index = ind.pane ? ++pane : 0;
+    const series = ind.lines.map((color, n) => chart.addSeries(
+      ind.histogram === n ? LC.HistogramSeries : LC.LineSeries,
+      { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: Boolean(ind.pane) }, index));
+    return { ind, series };
+  });
+  chart.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 3));
+  refresh();
+}
+
+const volumeBar = (c) => ({ time: c.time, value: c.volume });
+const showPrice = (p) => { $('price').textContent = p.toLocaleString(undefined, { maximumFractionDigits: decimals[symbol] ?? 2 }); };
+
+async function load() {
+  const id = ++requestId;
+  if (socket) socket.close();
+  candles = [];
+  const forex = isForex();
+  for (const option of $('type').options) option.disabled = forex && !['Line', 'Area', 'Baseline'].includes(option.text);
+  if ($('type').selectedOptions[0].disabled) $('type').value = 'Line';
+  $('timeframes').hidden = forex;
+  $('source').textContent = forex ? 'Frankfurter (daily reference rates)' : 'Coinbase';
+  build();
+  $('price').textContent = '';
+  $('status').textContent = 'Loading...';
+  if (forex) return loadForex(id);
+  try {
+    const res = await fetch(`${API}/products/${symbol}/candles?granularity=${seconds}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    if (id !== requestId) return;
+    // Coinbase sends [time, low, high, open, close, volume], newest first
+    candles = rows.map(([time, low, high, open, close, volume]) => ({ time, low, high, open, close, volume })).reverse();
+    if (!candles.length) throw new Error('no data for this market');
+    build();
+    chart.timeScale().fitContent();
+    showPrice(candles.at(-1).close);
+    connect(symbol, id);
+  } catch (err) {
+    if (id === requestId) $('status').textContent = `Could not load data (${err.message})`;
+  }
+}
+
+async function loadForex(id) {
+  try {
+    const [base, quote] = symbol.split('/');
+    const from = new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10);
+    const res = await fetch(`${FX}/rates?base=${base}&quotes=${quote}&from=${from}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    if (id !== requestId) return;
+    if (!rows.length) throw new Error('no data for this market');
+    // One rate per day, so there are no real candles or volume to show
+    candles = rows.map(({ date, rate }) => ({ time: date, open: rate, high: rate, low: rate, close: rate, volume: 0 }));
+    const last = candles.at(-1);
+    decimals[symbol] = last.close >= 100 ? 2 : last.close >= 1 ? 4 : last.close >= 0.01 ? 6 : 8;
+    build();
+    chart.timeScale().fitContent();
+    showPrice(last.close);
+    $('status').textContent = `Daily rate for ${last.time}`;
+  } catch (err) {
+    if (id === requestId) $('status').textContent = `Could not load data (${err.message})`;
+  }
+}
+
+function connect(symbol, id) {
+  socket = new WebSocket('wss://ws-feed.exchange.coinbase.com');
+  socket.onopen = () => {
+    socket.send(JSON.stringify({ type: 'subscribe', product_ids: [symbol], channels: ['ticker'] }));
+    $('status').textContent = 'Live';
+  };
+  socket.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (id !== requestId || msg.type !== 'ticker') return;
+    const price = Number(msg.price);
+    const size = Number(msg.last_size || 0);
+    const time = Math.floor(Date.parse(msg.time) / 1000 / seconds) * seconds;
+    let last = candles.at(-1);
+    if (!Number.isFinite(time) || time < last.time) return;
+    if (time > last.time) {
+      last = { time, open: price, high: price, low: price, close: price, volume: size };
+      candles.push(last);
+    } else {
+      last.high = Math.max(last.high, price);
+      last.low = Math.min(last.low, price);
+      last.close = price;
+      last.volume += size;
+    }
+    refresh();
+    showPrice(price);
+  };
+  socket.onclose = () => {
+    if (id !== requestId) return;
+    $('status').textContent = 'Disconnected, reconnecting...';
+    setTimeout(() => { if (id === requestId) load(); }, 3000);
+  };
+}
+
+INDICATORS.forEach((ind, i) => {
+  $('indicators').insertAdjacentHTML('beforeend',
+    `<label><input type="checkbox" id="ind${i}" ${ind.on ? 'checked' : ''}> ${ind.name}</label>`);
+});
+const isPair = (name) => name.includes('/');
+$('symbol').addEventListener('focus', (e) => e.target.select());
+$('symbol').addEventListener('change', (e) => {
+  const name = e.target.value.trim().toUpperCase();
+  const [base, quote] = name.split('/');
+  const crypto = name.replace('/', '-');
+  if (crypto in decimals && !isPair(crypto)) { symbol = crypto; load(); }
+  else if (currencies.has(base) && currencies.has(quote) && base !== quote) { symbol = name; load(); }
+  e.target.value = symbol;
+});
+$('type').addEventListener('change', build);
+$('indicators').addEventListener('change', build);
+$('timeframes').addEventListener('click', (e) => {
+  if (!e.target.dataset.s) return;
+  seconds = Number(e.target.dataset.s);
+  document.querySelectorAll('#timeframes button').forEach((b) => b.classList.toggle('active', b === e.target));
+  load();
+});
+// Fetches every market Coinbase currently has, so new listings appear automatically
+async function loadMarkets() {
+  try {
+    const res = await fetch(`${API}/products`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const products = (await res.json()).filter((p) => p.status === 'online' && !p.trading_disabled);
+    products.sort((a, b) => a.id.localeCompare(b.id));
+    for (const p of products) {
+      decimals[p.id] = (p.quote_increment.split('.')[1] || '').replace(/0+$/, '').length;
+      $('markets').append(new Option(p.id));
+    }
+  } catch (err) {
+    decimals['BTC-USD'] = 2;
+    $('symbol').placeholder = 'Market list unavailable';
+  }
+  load();
+}
+// Adds every currency and precious metal, listed against USD, CAD and EUR
+async function loadCurrencies() {
+  try {
+    const res = await fetch(`${FX}/currencies`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    for (const c of await res.json()) {
+      if (c.type === 'crypto') continue;
+      currencies.add(c.iso_code);
+      for (const quote of ['USD', 'CAD', 'EUR']) {
+        if (c.iso_code !== quote) $('markets').append(new Option(`${c.name} to ${quote}`, `${c.iso_code}/${quote}`));
+      }
+    }
+  } catch (err) {
+    console.warn('Currency list unavailable', err);
+  }
+}
+loadMarkets();
+loadCurrencies();
+  </script>
+<script>
+// ---- Trade assistant: fixed rules, no prediction. All checks use only candles up to i. ----
+const body = (c) => Math.abs(c.close - c.open);
+const range = (c) => c.high - c.low || 1e-12;
+const bull = (c) => c.close > c.open;
+const bear = (c) => c.close < c.open;
+const upper = (c) => c.high - Math.max(c.open, c.close);
+const lower = (c) => Math.min(c.open, c.close) - c.low;
+const mid = (c) => (c.open + c.close) / 2;
+
+// Short trend leading into candle i (1 up, -1 down, 0 flat)
+const lead = (k, i) => i < 6 ? 0 : Math.sign(k[i - 1].close - k[i - 6].close);
+
+// [name, direction (1 bullish, -1 bearish, 0 undecided), meaning, test(candles, i)]
+const PATTERNS = [
+  ['Hammer (bullish pin bar)', 1, 'Sellers pushed down hard after a fall, but buyers took it back.',
+    (k, i) => { const c = k[i]; return lead(k, i) < 0 && lower(c) >= 0.6 * range(c) && body(c) <= 0.3 * range(c); }],
+  ['Shooting star (bearish pin bar)', -1, 'Buyers pushed up after a rise, but sellers rejected the high.',
+    (k, i) => { const c = k[i]; return lead(k, i) > 0 && upper(c) >= 0.6 * range(c) && body(c) <= 0.3 * range(c); }],
+  ['Bullish engulfing', 1, 'A rising candle body covers the previous falling one after a drop.',
+    (k, i) => { const a = k[i - 1], c = k[i]; return lead(k, i) < 0 && bear(a) && bull(c) && c.open <= a.close && c.close >= a.open && body(c) > body(a); }],
+  ['Bearish engulfing', -1, 'A falling candle body covers the previous rising one after a climb.',
+    (k, i) => { const a = k[i - 1], c = k[i]; return lead(k, i) > 0 && bull(a) && bear(c) && c.open >= a.close && c.close <= a.open && body(c) > body(a); }],
+  ['Morning star', 1, 'Big fall, small pause, then a strong recovery.',
+    (k, i) => { const a = k[i - 2], b = k[i - 1], c = k[i]; return i > 1 && lead(k, i - 1) < 0 && bear(a) && body(a) > 0.5 * range(a) && body(b) < 0.4 * body(a) && bull(c) && c.close > mid(a); }],
+  ['Evening star', -1, 'Big rise, small pause, then a strong drop.',
+    (k, i) => { const a = k[i - 2], b = k[i - 1], c = k[i]; return i > 1 && lead(k, i - 1) > 0 && bull(a) && body(a) > 0.5 * range(a) && body(b) < 0.4 * body(a) && bear(c) && c.close < mid(a); }],
+  ['Bullish harami', 1, 'A small rising body sits inside a large falling one: selling may be slowing.',
+    (k, i) => { const a = k[i - 1], c = k[i]; return lead(k, i) < 0 && bear(a) && bull(c) && c.open > a.close && c.close < a.open; }],
+  ['Bearish harami', -1, 'A small falling body sits inside a large rising one: buying may be slowing.',
+    (k, i) => { const a = k[i - 1], c = k[i]; return lead(k, i) > 0 && bull(a) && bear(c) && c.open < a.close && c.close > a.open; }],
+  ['Three white soldiers', 1, 'Three strong rising candles in a row.',
+    (k, i) => i > 1 && [i - 2, i - 1, i].every((j) => bull(k[j]) && body(k[j]) > 0.6 * range(k[j])) && k[i].close > k[i - 1].close && k[i - 1].close > k[i - 2].close],
+  ['Three black crows', -1, 'Three strong falling candles in a row.',
+    (k, i) => i > 1 && [i - 2, i - 1, i].every((j) => bear(k[j]) && body(k[j]) > 0.6 * range(k[j])) && k[i].close < k[i - 1].close && k[i - 1].close < k[i - 2].close],
+  ['Doji', 0, 'Open and close are nearly equal: neither side won.',
+    (k, i) => body(k[i]) <= 0.1 * range(k[i])],
+  ['Inside bar', 0, 'The whole candle fits inside the one before: the market is coiling.',
+    (k, i) => k[i].high < k[i - 1].high && k[i].low > k[i - 1].low],
+];
+const patternsAt = (k, i) => i < 1 ? [] : PATTERNS.filter((p) => p[3](k, i));
+
+function prepare(k) {
+  const close = k.map((c) => c.close);
+  const tr = k.map((c, i) => i ? Math.max(c.high - c.low, Math.abs(c.high - k[i - 1].close), Math.abs(c.low - k[i - 1].close)) : c.high - c.low);
+  return { k, close, atr: sma(tr, 14), e8: ema(close, 8), e21: ema(close, 21), s50: sma(close, 50), rsi: rsi(close), macd: macd(close) };
+}
+
+const highest = (k, i, n) => Math.max(...k.slice(i - n, i).map((c) => c.high));
+const lowest = (k, i, n) => Math.min(...k.slice(i - n, i).map((c) => c.low));
+
+// Each returns 1 (buy signal), -1 (sell signal) or 0 at candle i
+const STRATEGIES = [
+  ['Trend pullback', 'Trade with the trend when price dips to the 8/21 EMA zone and prints a matching pattern.', (d, i) => {
+    const c = d.k[i], dirs = patternsAt(d.k, i).map((p) => p[1]);
+    if (d.e8[i] > d.e21[i] && d.close[i] > d.s50[i] && c.low <= d.e8[i] && dirs.includes(1)) return 1;
+    if (d.e8[i] < d.e21[i] && d.close[i] < d.s50[i] && c.high >= d.e8[i] && dirs.includes(-1)) return -1;
+    return 0;
+  }],
+  ['Support and resistance bounce', 'A reversal pattern right at the lowest low or highest high of the last 30 candles.', (d, i) => {
+    const near = d.atr[i] * 0.5, dirs = patternsAt(d.k, i).map((p) => p[1]);
+    if (dirs.includes(1) && d.k[i].low <= lowest(d.k, i, 30) + near) return 1;
+    if (dirs.includes(-1) && d.k[i].high >= highest(d.k, i, 30) - near) return -1;
+    return 0;
+  }],
+  ['Breakout', 'Price closes beyond the range of the previous 20 candles.', (d, i) => {
+    if (d.close[i] > highest(d.k, i, 20) && d.close[i - 1] <= highest(d.k, i - 1, 20)) return 1;
+    if (d.close[i] < lowest(d.k, i, 20) && d.close[i - 1] >= lowest(d.k, i - 1, 20)) return -1;
+    return 0;
+  }],
+  ['Inside bar breakout', 'After an inside bar, price closes outside the larger candle.', (d, i) => {
+    const m = d.k[i - 2], b = d.k[i - 1];
+    if (!(b.high < m.high && b.low > m.low)) return 0;
+    return d.close[i] > m.high ? 1 : d.close[i] < m.low ? -1 : 0;
+  }],
+  ['RSI reversal', 'RSI comes back out of oversold (below 30) or overbought (above 70).', (d, i) =>
+    d.rsi[i - 1] < 30 && d.rsi[i] >= 30 ? 1 : d.rsi[i - 1] > 70 && d.rsi[i] <= 70 ? -1 : 0],
+  ['MACD crossover', 'The MACD line crosses its signal line.', (d, i) => {
+    const h = d.macd[0];
+    return h[i - 1] === null ? 0 : h[i - 1] <= 0 && h[i] > 0 ? 1 : h[i - 1] >= 0 && h[i] < 0 ? -1 : 0;
+  }],
+];
+
+const COST = 0.002;   // assumed fees and slippage, round trip, as a fraction of price
+
+// Entry next open, stop 1.5 ATR, target twice the risk, exit after 20 candles.
+// If one candle touches both stop and target, count the stop. Results are in units of risk (R).
+function backtest(d, signal) {
+  const results = [];
+  for (let i = 50; i < d.k.length - 1; i++) {
+    const side = signal(d, i);
+    if (!side) continue;
+    const entry = d.k[i + 1].open, risk = 1.5 * d.atr[i];
+    if (!(risk > 0)) continue;
+    const stop = entry - side * risk, target = entry + side * 2 * risk;
+    let exit = null, j = i + 1;
+    for (; j < d.k.length && j <= i + 20; j++) {
+      const c = d.k[j];
+      if (side > 0 ? c.low <= stop : c.high >= stop) { exit = side > 0 ? Math.min(stop, c.open) : Math.max(stop, c.open); break; }
+      if (side > 0 ? c.high >= target : c.low <= target) { exit = target; break; }
+    }
+    if (exit === null) {
+      if (j <= i + 20) break;   // still open
+      exit = d.k[i + 20].close; j = i + 20;
+    }
+    results.push((side * (exit - entry) - entry * COST) / risk);
+    i = j - 1;                  // one trade at a time
+  }
+  const n = results.length;
+  return { n, win: n ? results.filter((r) => r > 0).length / n : 0, avg: n ? results.reduce((a, b) => a + b, 0) / n : 0 };
+}
+
+if (typeof module !== 'undefined') module.exports = { PATTERNS, STRATEGIES, patternsAt, prepare, backtest };
+
+if (typeof document !== 'undefined') {
+  const el = (id) => document.getElementById(id);
+  const fmt = (v) => v.toLocaleString('en-US', { maximumFractionDigits: decimals[symbol] ?? 2 });
+  let lastKey = '';
+  let plan = null;
+
+  function sizePosition() {
+    const account = Number(el('account').value), pct = Number(el('riskPct').value);
+    if (!plan) { el('size').textContent = 'Shows when there is a signal.'; return; }
+    if (!(account > 0 && pct > 0)) { el('size').textContent = 'Enter your account size and risk.'; return; }
+    const units = Math.min(account * pct / 100 / Math.abs(plan.entry - plan.stop), account / plan.entry);
+    el('size').textContent = `Position size: ${units.toPrecision(4)} units, about ${fmt(units * plan.entry)} of your account. Loss at the stop: about ${fmt(units * Math.abs(plan.entry - plan.stop))} before fees.`;
+  }
+
+  function analyse() {
+    const closed = candles.slice(0, -1);   // ignore the candle still forming
+    const key = `${symbol}|${seconds}|${closed.length}|${closed.at(-1)?.time}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    plan = null;
+    for (const id of ['verdict', 'found', 'tests']) el(id).textContent = '';
+    if (isForex() || closed.length < 80) {
+      el('verdict').textContent = isForex()
+        ? 'The assistant needs real candles. Pick a crypto market such as BTC-USD.'
+        : 'Waiting for enough price history.';
+      sizePosition();
+      return;
+    }
+    const d = prepare(closed), i = closed.length - 1;
+    const trend = d.e8[i] > d.e21[i] && d.close[i] > d.s50[i] ? 'Uptrend'
+      : d.e8[i] < d.e21[i] && d.close[i] < d.s50[i] ? 'Downtrend' : 'No clear trend';
+    const found = patternsAt(closed, i);
+    el('found').textContent = `${trend}. RSI ${d.rsi[i].toFixed(0)}. ` + (found.length
+      ? found.map((p) => `${p[0]}: ${p[2]}`).join(' ') : 'No candlestick pattern on the last closed candle.');
+
+    const rows = STRATEGIES.map(([name, info, signal]) => ({ name, info, side: signal(d, i), ...backtest(d, signal) }));
+    for (const r of rows) {
+      const li = document.createElement('li');
+      li.textContent = `${r.name}: ` + (r.n ? `${r.n} past trades, ${Math.round(r.win * 100)}% won, average ${r.avg >= 0 ? '+' : ''}${r.avg.toFixed(2)}R` : 'no past trades')
+        + (r.n && r.n < 30 ? ' (too few to trust)' : '') + (r.side ? ` · ${r.side > 0 ? 'BUY' : 'SELL'} signal now` : '');
+      li.title = r.info;
+      el('tests').append(li);
+    }
+
+    const firing = rows.filter((r) => r.side);
+    const sides = new Set(firing.map((r) => r.side));
+    if (sides.size !== 1) {
+      el('verdict').textContent = sides.size ? 'Mixed signals: stand aside.' : 'No setup right now: waiting is a valid choice.';
+    } else {
+      const side = firing[0].side, entry = d.close[i], risk = 1.5 * d.atr[i];
+      plan = { entry, stop: entry - side * risk };
+      const proven = firing.some((r) => r.n >= 30 && r.avg > 0);
+      el('verdict').textContent = `${side > 0 ? 'BUY' : 'SELL'} setup (${firing.map((r) => r.name).join(', ')}). `
+        + `Entry limit price ${fmt(entry)}, stop price ${fmt(plan.stop)}, take-profit limit price ${fmt(entry + side * 2 * risk)}. `
+        + (proven ? 'It made money in this small past sample, which may not repeat.' : 'Weak evidence: past results here do not support it.');
+    }
+    sizePosition();
+  }
+
+  PATTERNS.forEach(([name, , meaning]) => el('guide').insertAdjacentHTML('beforeend', `<li><b>${name}.</b> ${meaning}</li>`));
+  STRATEGIES.forEach(([name, info]) => el('guide').insertAdjacentHTML('beforeend', `<li><b>${name}.</b> ${info}</li>`));
+  el('account').addEventListener('input', sizePosition);
+  el('riskPct').addEventListener('input', sizePosition);
+  setInterval(analyse, 1000);
+}
+</script>
+<script>
+// Loads up to 3,000 past candles for the current market and timeframe
+async function fetchHistory() {
+  const market = symbol, step = seconds, rows = new Map();
+    if (isForex()) candles.forEach((c) => rows.set(c.time, [c.time, c.open, c.high, c.low, c.close, 0]));
+    else {
+      let end = Math.floor(Date.now() / 1000);
+      for (let page = 0; page < 10; page++) {
+        const start = end - step * 299;
+        const res = await fetch(`${API}/products/${market}/candles?granularity=${step}&start=${new Date(start * 1000).toISOString()}&end=${new Date(end * 1000).toISOString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.length) break;
+        for (const [time, low, high, open, close, volume] of data) rows.set(time, [time, open, high, low, close, volume]);
+        end = start - step;
+        await new Promise((done) => setTimeout(done, 250));
+      }
+    }
+  return [...rows.keys()].sort().map((t) => rows.get(t));
+}
+
+// Saves up to 3,000 past candles as a CSV file, for the strategy tester
+document.getElementById('save').onclick = async (e) => {
+  const button = e.target, market = symbol, step = seconds;
+  button.disabled = true; button.textContent = 'Downloading...';
+  try {
+    const rows = await fetchHistory();
+    const csv = ['time,open,high,low,close,volume', ...rows.map((r) => r.join(','))].join('\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    link.download = `${market.replace('/', '-')} ${isForex() || step === 86400 ? 'daily' : step / 60 + 'm'}.csv`;
+    link.click();
+    button.textContent = 'Download history';
+  } catch (err) {
+    button.textContent = 'Download failed, try again';
+  }
+  button.disabled = false;
+};
+</script>
+<script>
+// Win rate predictor (wrapped so its helper names do not clash with the chart code)
+(() => {
+// ---- Strategy tester engine ----
+function parseCSV(text) {
+  const split = (line) => (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').trim());
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
+  const start = lines.findIndex((l) => /open/i.test(l) && /high/i.test(l) && /low/i.test(l));
+  if (start < 0) throw new Error('No open, high, low and close columns found.');
+  const head = split(lines[start]).map((h) => h.toLowerCase());
+  const col = (...names) => names.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
+  const at = { t: col('unix', 'timestamp', 'time', 'date', 'datetime'), o: col('open'), h: col('high'), l: col('low'), c: col('close', 'price'), v: head.findIndex((h) => h.startsWith('vol')) };
+  if (Math.min(at.o, at.h, at.l, at.c) < 0) throw new Error('No open, high, low and close columns found.');
+  const num = (s) => s ? Number(s.replace(/[,$]/g, '')) : NaN;
+  const rows = lines.slice(start + 1).map((line, n) => {
+    const f = split(line), raw = f[at.t] || '';
+    let t = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : Date.parse(raw) / 1000;
+    if (t > 1e11) t /= 1000;
+    return { t: at.t < 0 ? n : t, open: num(f[at.o]), high: num(f[at.h]), low: num(f[at.l]), close: num(f[at.c]), volume: at.v < 0 ? 0 : num(f[at.v]) || 0 };
+  }).filter((r) => Number.isFinite(r.t) && [r.open, r.high, r.low, r.close].every((v) => v > 0));
+  return rows.sort((a, b) => a.t - b.t).slice(-20000);
+}
+
+const sma = (v, n) => v.map((_, i) => i < n - 1 ? null : v.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
+function ema(v, n) {
+  const out = Array(v.length).fill(null), first = v.findIndex((x) => x !== null);
+  if (first < 0 || v.length - first < n) return out;
+  let p = v.slice(first, first + n).reduce((a, b) => a + b, 0) / n;
+  out[first + n - 1] = p;
+  for (let i = first + n; i < v.length; i++) out[i] = p = p + (v[i] - p) * 2 / (n + 1);
+  return out;
+}
+function rsi(v, n) {
+  const out = Array(v.length).fill(null);
+  let g = 0, l = 0;
+  for (let i = 1; i < v.length; i++) {
+    const d = v[i] - v[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up / n; l += dn / n; } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; }
+    if (i >= n) out[i] = l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l);
+  }
+  return out;
+}
+
+const body = (c) => Math.abs(c.close - c.open), size = (c) => c.high - c.low || 1e-12;
+const PATTERN = {
+  hammer: (k, i) => Math.min(k[i].open, k[i].close) - k[i].low >= 0.6 * size(k[i]),
+  'shooting star': (k, i) => k[i].high - Math.max(k[i].open, k[i].close) >= 0.6 * size(k[i]),
+  'bullish engulfing': (k, i) => k[i - 1].close < k[i - 1].open && k[i].close > k[i].open && k[i].open <= k[i - 1].close && k[i].close >= k[i - 1].open && body(k[i]) > body(k[i - 1]),
+  'bearish engulfing': (k, i) => k[i - 1].close > k[i - 1].open && k[i].close < k[i].open && k[i].open >= k[i - 1].close && k[i].close <= k[i - 1].open && body(k[i]) > body(k[i - 1]),
+  doji: (k, i) => body(k[i]) <= 0.1 * size(k[i]),
+  'inside bar': (k, i) => k[i].high < k[i - 1].high && k[i].low > k[i - 1].low,
+};
+
+// Turns a name such as "ema:50" or "30" into one value per candle
+function series(k, name, cache) {
+  if (cache[name]) return cache[name];
+  const [kind, arg] = String(name).split(':'), n = Math.round(Number(arg));
+  const close = k.map((c) => c.close);
+  const length = () => { if (!(n >= 1 && n <= 500)) throw new Error(`Cannot use "${name}".`); return n; };
+  let out;
+  if (kind !== '' && Number.isFinite(Number(kind))) out = k.map(() => Number(kind));
+  else if (['open', 'high', 'low', 'close', 'volume'].includes(kind)) out = k.map((c) => c[kind]);
+  else if (kind === 'sma') out = sma(close, length());
+  else if (kind === 'ema') out = ema(close, length());
+  else if (kind === 'rsi') out = rsi(close, length());
+  else if (kind === 'avgvolume') out = sma(k.map((c) => c.volume), length());
+  else if (kind === 'highest') { length(); out = k.map((_, i) => i < n ? null : Math.max(...k.slice(i - n, i).map((c) => c.high))); }
+  else if (kind === 'lowest') { length(); out = k.map((_, i) => i < n ? null : Math.min(...k.slice(i - n, i).map((c) => c.low))); }
+  else if (kind === 'macd' || kind === 'macdsignal') {
+    const slow = ema(close, 26), line = ema(close, 12).map((f, i) => slow[i] === null ? null : f - slow[i]);
+    out = kind === 'macd' ? line : ema(line, 9);
+  } else throw new Error(`Cannot use "${name}".`);
+  return (cache[name] = out);
+}
+
+// A condition is [left, op, right]. All conditions must be true on the same candle.
+function holds(k, i, [left, op, right], cache) {
+  if (left === 'pattern') {
+    if (!PATTERN[right]) throw new Error(`Cannot test the pattern "${right}".`);
+    return PATTERN[right](k, i);
+  }
+  const a = series(k, left, cache), b = series(k, right, cache);
+  if ([a[i], b[i], a[i - 1], b[i - 1]].includes(null)) return false;
+  if (op === '>') return a[i] > b[i];
+  if (op === '<') return a[i] < b[i];
+  if (op === 'crossesAbove') return a[i - 1] <= b[i - 1] && a[i] > b[i];
+  if (op === 'crossesBelow') return a[i - 1] >= b[i - 1] && a[i] < b[i];
+  throw new Error(`Cannot use "${op}".`);
+}
+
+// Enter at the next open. Stop in ATRs, target in multiples of risk. If one candle hits both, count the stop.
+function backtest(k, spec, cost) {
+  const cache = {}, trades = [];
+  const tr = k.map((c, i) => i ? Math.max(c.high - c.low, Math.abs(c.high - k[i - 1].close), Math.abs(c.low - k[i - 1].close)) : c.high - c.low);
+  const atr = sma(tr, 14);
+  const stopAtr = Math.min(Math.max(Number(spec.stopAtr) || 1.5, 0.2), 20), targetR = Math.min(Math.max(Number(spec.targetR) || 2, 0.2), 20);
+  const maxBars = Math.min(Math.max(Math.round(Number(spec.maxBars)) || 20, 1), 1000);
+  const match = (list, i) => Array.isArray(list) && list.length > 0 && list.every((c) => holds(k, i, c, cache));
+  for (let i = 30; i < k.length - 1; i++) {
+    const side = match(spec.long, i) ? 1 : match(spec.short, i) ? -1 : 0;
+    if (!side || !(atr[i] > 0)) continue;
+    const entry = k[i + 1].open, risk = stopAtr * atr[i], stop = entry - side * risk, target = entry + side * targetR * risk;
+    let exit = null, j = i + 1;
+    for (; j < k.length && j <= i + maxBars; j++) {
+      const c = k[j];
+      if (side > 0 ? c.low <= stop : c.high >= stop) { exit = side > 0 ? Math.min(stop, c.open) : Math.max(stop, c.open); break; }
+      if (side > 0 ? c.high >= target : c.low <= target) { exit = target; break; }
+    }
+    if (exit === null) {
+      if (i + maxBars >= k.length) break;   // still open at the end of the data
+      j = i + maxBars; exit = k[j].close;
+    }
+    trades.push((side * (exit - entry) - entry * cost) / risk);
+    i = j - 1;
+  }
+  return trades;
+}
+
+// 95% range for a win rate (Wilson interval)
+function winRange(wins, n) {
+  const z = 1.96, p = wins / n, d = 1 + z * z / n, mid = (p + z * z / (2 * n)) / d, half = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [mid - half, mid + half];
+}
+
+const STRATEGIES = {
+  'Trend pullback (21 EMA)': { long: [['ema:8', '>', 'ema:21'], ['low', '<', 'ema:21'], ['close', '>', 'ema:21']], short: [['ema:8', '<', 'ema:21'], ['high', '>', 'ema:21'], ['close', '<', 'ema:21']] },
+  'Moving average crossover (8 and 21)': { long: [['ema:8', 'crossesAbove', 'ema:21']], short: [['ema:8', 'crossesBelow', 'ema:21']] },
+  'Breakout of 20 candles': { long: [['close', 'crossesAbove', 'highest:20']], short: [['close', 'crossesBelow', 'lowest:20']] },
+  'RSI reversal (30 and 70)': { long: [['rsi:14', 'crossesAbove', '30']], short: [['rsi:14', 'crossesBelow', '70']] },
+  'MACD crossover': { long: [['macd', 'crossesAbove', 'macdsignal']], short: [['macd', 'crossesBelow', 'macdsignal']] },
+  'Engulfing with the trend': { long: [['pattern', 'is', 'bullish engulfing'], ['close', '>', 'sma:50']], short: [['pattern', 'is', 'bearish engulfing'], ['close', '<', 'sma:50']] },
+};
+
+  const select = document.getElementById('pStrategy'), button = document.getElementById('pRun');
+  const win = document.getElementById('pWin'), out = document.getElementById('pOut');
+  for (const name of Object.keys(STRATEGIES)) select.add(new Option(name));
+  const clear = () => { win.textContent = ''; out.textContent = ''; };
+  for (const id of ['pStrategy', 'symbol', 'timeframes']) document.getElementById(id).addEventListener(id === 'timeframes' ? 'click' : 'change', clear);
+
+  button.onclick = async () => {
+    const market = symbol, step = seconds, spec = STRATEGIES[select.value];
+    clear();
+    button.disabled = true; win.textContent = 'Checking past prices...';
+    try {
+      const k = (await fetchHistory()).map(([t, open, high, low, close, volume]) => ({ t, open, high, low, close, volume })).slice(0, -1);
+      if (market !== symbol || step !== seconds) { clear(); return; }
+      if (k.length < 100) throw new Error('Not enough price history.');
+      const trades = backtest(k, spec, 0.002), n = trades.length;
+      if (!n) { win.textContent = 'No past trades for this strategy here.'; return; }
+      const wins = trades.filter((r) => r > 0).length, [lo, hi] = winRange(wins, n), avg = trades.reduce((a, b) => a + b, 0) / n;
+      win.textContent = `Predicted win rate: ${Math.round(100 * (wins + 1) / (n + 2))}%`;
+      const atr = k.slice(-14).reduce((sum, c, i) => sum + Math.max(c.high - c.low, Math.abs(c.high - k[k.length - 15 + i].close), Math.abs(c.low - k[k.length - 15 + i].close)), 0) / 14;
+      const last = k.at(-1).close, p = (v) => Number(v.toPrecision(6));
+      out.textContent = [
+        `${market}: ${wins} wins from ${n} trades over ${k.length} past candles. Likely range ${Math.round(lo * 100)}% to ${Math.round(hi * 100)}%.`,
+        `Average per trade after fees: ${avg >= 0 ? '+' : ''}${avg.toFixed(2)}R.${n < 30 ? ' Too few trades to trust much.' : ''}`,
+        'Example order prices at the last closed candle (not a signal):',
+        `Buy: limit price ${p(last)}, stop price ${p(last - 1.5 * atr)}, take-profit limit price ${p(last + 3 * atr)}`,
+        `Sell: limit price ${p(last)}, stop price ${p(last + 1.5 * atr)}, take-profit limit price ${p(last - 3 * atr)}`,
+        isForex() ? 'Currency data has one price per day, so this result is especially rough.' : '',
+      ].filter(Boolean).join('\n');
+    } catch (err) {
+      win.textContent = `Could not check past prices (${err.message}). Try again.`;
+    } finally { button.disabled = false; }
+  };
+})();
+</script>
+<script>
+// Paste your Cloudflare Worker address between the quotes:
+const AI_URL = 'https://cold-river-0168.zachy-rotenberg.workers.dev/';
+
+// Sends the chart's current numbers with each question, so the AI sees live prices
+function liveSnapshot() {
+  const k = candles.slice(-40), close = candles.map((c) => c.close);
+  const last = (list) => { const v = list.at(-1); return v === null || v === undefined ? 'n/a' : +v.toPrecision(6); };
+  const when = (t) => typeof t === 'number' ? new Date(t * 1000).toISOString().slice(0, 16) : t;
+  return [`Market ${symbol}, ${isForex() ? 'one rate per day' : seconds / 60 + ' minute candles'}. Current time ${new Date().toISOString().slice(0, 16)} UTC.`,
+    `Latest price ${last(close)}. EMA8 ${last(ema(close, 8))}, EMA21 ${last(ema(close, 21))}, SMA50 ${last(sma(close, 50))}, RSI14 ${last(rsi(close))}.`,
+    'Candles, oldest first (time open high low close), the last one is still forming:',
+    ...k.map((c) => `${when(c.time)} ${c.open} ${c.high} ${c.low} ${c.close}`)].join('\n');
+}
+
+document.getElementById('aiRun').onclick = async (e) => {
+  const out = document.getElementById('aiOut'), question = document.getElementById('aiQ').value.trim();
+  if (!AI_URL) { out.textContent = 'The AI is not set up yet.'; return; }
+  if (!question || candles.length < 50) { out.textContent = 'Type a question and wait for the chart to load.'; return; }
+  e.target.disabled = true; out.textContent = 'Reading the live chart...';
+  try {
+    const res = await fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, market: liveSnapshot() }) });
+    const data = await res.json();
+    out.textContent = data.answer || data.error || 'No answer. Try again.';
+  } catch (err) {
+    out.textContent = 'Could not reach the AI. Try again.';
+  }
+  e.target.disabled = false;
+};
+</script>
+</body>
+</html>
