@@ -97,7 +97,7 @@ header a { color: var(--ice); }
 <form id="form">
   <div id="preview" hidden></div>
   <div class="row live">
-    <input id="live" list="sMarkets" placeholder="Live market, e.g. BTC-USD" aria-label="Live market for the AI to read">
+    <input id="live" list="sMarkets" placeholder="Live crypto market, e.g. BTC-USD" aria-label="Live market for the AI to read">
     <select id="liveStep" aria-label="Timeframe"><option value="300">5 minute</option><option value="900">15 minute</option><option value="3600" selected>1 hour</option><option value="86400">1 day</option></select>
   </div>
   <div class="row">
@@ -191,7 +191,9 @@ async function loadCandles(market, step, pages = 1) {
   let end = Math.floor(Date.now() / 1000);
   for (let page = 0; page < pages; page++) {
     const start = end - step * 299;
-    const res = await fetch(`https://api.exchange.coinbase.com/products/${encodeURIComponent(market)}/candles?granularity=${step}&start=${new Date(start * 1000).toISOString()}&end=${new Date(end * 1000).toISOString()}`);
+    const iso = (t) => new Date(t * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const dates = pages > 1 ? `&start=${iso(start)}&end=${iso(end)}` : '';
+    const res = await fetch(`https://api.exchange.coinbase.com/products/${encodeURIComponent(market)}/candles?granularity=${step}${dates}`);
     if (!res.ok) throw new Error(`No live data for ${market}.`);
     const data = await res.json();
     if (!data.length) break;
@@ -203,15 +205,16 @@ async function loadCandles(market, step, pages = 1) {
 }
 
 async function liveData() {
-  const market = document.getElementById('live').value.trim().toUpperCase();
+  let market = document.getElementById('live').value.trim().toUpperCase().replace(/[\/ ]/g, '-');
   if (!market) return '';
+  if (!market.includes('-')) market += '-USD';
   const select = document.getElementById('liveStep');
   try {
     const k = (await loadCandles(market, Number(select.value))).slice(-40);
     return `\n\nLive ${market} candles, ${select.selectedOptions[0].text}, read at ${new Date().toISOString().slice(0, 16)} UTC. Latest price ${k.at(-1).close}. Time, open, high, low, close (last one still forming):\n` +
       k.map((c) => `${new Date(c.t * 1000).toISOString().slice(0, 16)} ${c.open} ${c.high} ${c.low} ${c.close}`).join('\n');
-  } catch {
-    return `\n\n(Live data for ${market} could not be loaded. Say so.)`;
+  } catch (err) {
+    throw { code: 'no_live', market, reason: err?.message };
   }
 }
 
@@ -315,7 +318,11 @@ function addFiles(files) {
   showPreview();
 }
 
+const noLive = (e) => e.reason === `No live data for ${e.market}.`
+  ? `No live prices found for ${e.market}. Live prices cover crypto markets such as BTC-USD or ETH-USD, not stocks like AAPL. Clear the Live market box, or attach a screenshot.`
+  : `Could not load live prices for ${e.market} (${e.reason || 'unknown error'}). Check your connection and try again.`;
 const ERRORS = {
+  no_live: 'Live prices are only available for crypto markets, such as BTC-USD or ETH-USD. Stocks like AAPL are not available. Clear the Live market box to ask a question without prices, or attach a screenshot of the chart.',
   not_setup: 'The AI is not set up yet.',
   rate_limited: 'The AI is unavailable. The free daily limit may be used up.',
   image_rejected: 'That image could not be read. Try a PNG or JPG screenshot.',
@@ -343,7 +350,7 @@ async function send(text) {
     reply.textContent = result.text + (result.truncated ? '\n\n(Cut short. Ask me to continue.)' : '');
     turns.push({ role: 'user', content }, { role: 'assistant', content: result.text });
   } catch (e) {
-    const why = e.code === 'cancelled' ? 'Stopped.' : ERRORS[e.code] || 'Something went wrong. Send it again.';
+    const why = e.code === 'cancelled' ? 'Stopped.' : e.code === 'no_live' ? noLive(e) : ERRORS[e.code] || 'Something went wrong. Send it again.';
     reply.textContent = e.text ? `${e.text}\n\n${why}` : why;
     if (!box.value) box.value = text;
   } finally {
